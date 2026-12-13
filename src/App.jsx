@@ -11,10 +11,16 @@ import { Explorer } from './pages/Explorer';
 import { ChillZone } from './pages/ChillZone';
 import { AISensei } from './pages/AISensei';
 
+const AuthLoading = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 font-medium">
+    Restoring your StudyShare session...
+  </div>
+);
+
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <AuthLoading />;
   if (!user) return <Navigate to="/auth" replace />;
   return children;
 };
@@ -22,7 +28,7 @@ const ProtectedRoute = ({ children }) => {
 // Root: show public landing if not logged in, else redirect to app
 const RootResolver = () => {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <AuthLoading />;
   if (user) return <Navigate to="/home" replace />;
   return <PublicLanding />;
 };
@@ -32,11 +38,8 @@ function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Public Landing Page */}
           <Route path="/" element={<RootResolver />} />
           <Route path="/auth" element={<Auth />} />
-
-          {/* Main App Routes (Protected) */}
           <Route path="/home" element={<ProtectedRoute><Landing /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
@@ -44,8 +47,6 @@ function App() {
           <Route path="/community" element={<ProtectedRoute><ChillZone /></ProtectedRoute>} />
           <Route path="/skills" element={<ProtectedRoute><CareerSkills /></ProtectedRoute>} />
           <Route path="/material/:id" element={<ProtectedRoute><AISensei /></ProtectedRoute>} />
-
-          {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>
