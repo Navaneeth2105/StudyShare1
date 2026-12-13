@@ -1,45 +1,59 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-const AuthContext = createContext({});
+const AuthContext = createContext({
+    user: null,
+    loading: true,
+    signUp: async () => ({ data: null, error: new Error('Auth provider is not ready') }),
+    signIn: async () => ({ data: null, error: new Error('Auth provider is not ready') }),
+    signOut: async () => ({ error: new Error('Auth provider is not ready') }),
+});
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // Check active sessions and sets the user
-        const getSession = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            setUser(session?.user ?? null);
-            setLoading(false);
-        };
+        let mounted = true;
 
-        getSession();
-
-        // Listen for changes on auth state (logged in, signed out, etc.)
+        // Subscribe first so auth changes during initial session loading are not missed.
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            setUser(session?.user ?? null);
-            setLoading(false);
+            if (mounted) {
+                setUser(session?.user ?? null);
+                setLoading(false);
+            }
         });
 
-        return () => subscription.unsubscribe();
+        const loadInitialSession = async () => {
+            try {
+                const { data, error } = await supabase.auth.getSession();
+                if (error) throw error;
+                if (mounted) setUser(data.session?.user ?? null);
+            } catch (error) {
+                console.error('Unable to restore StudyShare session:', error);
+                if (mounted) setUser(null);
+            } finally {
+                if (mounted) setLoading(false);
+            }
+        };
+
+        loadInitialSession();
+
+        return () => {
+            mounted = false;
+            subscription.unsubscribe();
+        };
     }, []);
 
     const value = {
-        signUp: (data) => supabase.auth.signUp(data),
-        signIn: (data) => supabase.auth.signInWithPassword(data),
-        signOut: () => supabase.auth.signOut(),
         user,
+        loading,
+        signUp: (credentials) => supabase.auth.signUp(credentials),
+        signIn: (credentials) => supabase.auth.signInWithPassword(credentials),
+        signOut: () => supabase.auth.signOut(),
     };
 
-    return (
-        <AuthContext.Provider value={value}>
-            {!loading && children}
-        </AuthContext.Provider>
-    );
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
-export const useAuth = () => {
-    return useContext(AuthContext);
-};
+export const useAuth = () => useContext(AuthContext);
